@@ -367,7 +367,17 @@ struct ContentView: View {
     /// Narrow screens (a phone held upright) get icon-only buttons so nothing wraps.
     private var compactHeader: Bool { boardSize.width < 560 }
 
+    /// The widest arrangement that fits. A header wider than the screen would stretch the whole
+    /// board with it and push the stock off the trailing edge, so narrow screens shed pieces.
     private var header: some View {
+        ViewThatFits(in: .horizontal) {
+            header(scoresInMenu: false, showMoves: true)
+            header(scoresInMenu: true, showMoves: true)
+            header(scoresInMenu: true, showMoves: false)
+        }
+    }
+
+    private func header(scoresInMenu: Bool, showMoves: Bool) -> some View {
         HStack(spacing: compactHeader ? 6 : 8) {
             headerButton("New") {
                 newGameTaps += 1
@@ -433,25 +443,34 @@ struct ContentView: View {
 
             Spacer(minLength: 4)
 
-            statsCapsule
+            statsCapsule(showMoves: showMoves)
 
-            Button {
-                showScores = true
-            } label: {
-                Image(systemName: "trophy.fill")
-                    .symbolEffect(.bounce, value: recordedWinID)
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(Felt.gold)
-                    .frame(width: 36, height: 36)
-                    .background(.ultraThinMaterial, in: Circle())
+            if !scoresInMenu {
+                Button {
+                    showScores = true
+                } label: {
+                    Image(systemName: "trophy.fill")
+                        .symbolEffect(.bounce, value: recordedWinID)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Felt.gold)
+                        .frame(width: 36, height: 36)
+                        .background(.ultraThinMaterial, in: Circle())
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel("High scores")
             }
-            .buttonStyle(PressableStyle())
-            .accessibilityLabel("High scores")
 
             Menu {
                 Section("New game") {
                     Button("Draw 1") { startNewGame(drawCount: 1) }
                     Button("Draw 3") { startNewGame(drawCount: 3) }
+                }
+                if scoresInMenu {
+                    Button {
+                        showScores = true
+                    } label: {
+                        Label("High Scores", systemImage: "trophy")
+                    }
                 }
                 Button {
                     showAppearance = true
@@ -503,14 +522,16 @@ struct ContentView: View {
         .accessibilityLabel(title)
     }
 
-    private var statsCapsule: some View {
+    private func statsCapsule(showMoves: Bool) -> some View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
             HStack(spacing: compactHeader ? 8 : 10) {
                 labeledStat("Score", value: "\(game.currentScore)")
                 divider
                 labeledStat("Time", value: game.elapsed.clockString)
-                divider
-                labeledStat("Moves", value: "\(game.moves)")
+                if showMoves {
+                    divider
+                    labeledStat("Moves", value: "\(game.moves)")
+                }
             }
             .padding(.horizontal, compactHeader ? 10 : 12)
             .padding(.vertical, 5)
